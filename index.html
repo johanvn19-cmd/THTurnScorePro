@@ -195,6 +195,9 @@ h3 { font-size: 11px; margin: 2px 0; text-align: center; border-bottom: 1px soli
 .bonus-container { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; margin-top: 5px; border-top: 1px solid #eee; padding-top: 5px; }
 .bonus-box { font-size: 9px; display: flex; flex-direction: column; align-items: center; }
 .bonus-box.apparatus-hidden { display: none !important; }
+.hb-bonus-box { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-top: 5px; padding: 4px 5px; border-top: 1px solid #eee; background: #f0f8ff; border-radius: 3px; }
+.hb-bonus-box[hidden] { display: none !important; }
+.hb-bonus-box label { font-size: 9px; font-weight: bold; color: #1565c0; text-transform: uppercase; }
 #settings-panel { display: none; }
 .setting-row { margin-bottom: 15px; display: flex; justify-content: space-between; align-items: center; gap: 10px; }
 .setting-row label { font-size: 13px; font-weight: bold; flex: 1; }
@@ -828,6 +831,11 @@ De instellingen worden toegepast bij nieuwe wedstrijden en niet op bestaande wed
 <div class="bonus-box"><label>CV</label><input type="text" id="cv" value="0" readonly onclick="openFloatingKeyboard(this)" oninput="fixComma(this); rekenen();" class="input-standard"></div>
 
 </div>
+<!-- Extra bonus alleen bij rek (HB) op NTS 1 t/m 4; wordt opgeteld bij de elementbonus (B-score). -->
+<div class="hb-bonus-box" id="hb-bonus-box" hidden>
+<label for="hbBonus" data-i18n="hb_bonus">Bonus rek</label>
+<input type="text" id="hbBonus" value="0.0" readonly onclick="openFloatingKeyboard(this)" oninput="fixComma(this); rekenen();" class="input-standard">
+</div>
 <div class="final-box"><label style="font-size: 9px; text-transform: uppercase; display: block;">D-score</label><span id="totaal">0.000</span></div>
 </div>
 
@@ -941,7 +949,7 @@ if ('virtualKeyboard' in navigator) {
 
 // Versienummer van de app. Verhoog dit bij elke nieuwe versie die je uploadt:
 // dan halen alle apparaten bij de volgende start alle bestanden opnieuw op.
-const APP_VERSION = '2.1.2';
+const APP_VERSION = '2.1.3';
 
 let huidigeWedstrijdId = null;
 let database = [];
@@ -1283,6 +1291,8 @@ const translations = {
         xl_sum_elem: "Σ Elementen",
         xl_sum_groups: "Σ Groepen",
         xl_e_ded: "E-Aftrek",
+        xl_hb_bonus: "Bonus rek",
+        hb_bonus: "Bonus rek",
         xl_final: "Eindcijfer",
         file_report: "Rapport",
         file_export: "Export",
@@ -1407,6 +1417,8 @@ const translations = {
         xl_sum_elem: "Σ Elements",
         xl_sum_groups: "Σ Groups",
         xl_e_ded: "E-Deduction",
+        xl_hb_bonus: "HB bonus",
+        hb_bonus: "HB bonus",
         xl_final: "Final Score",
         file_report: "Report",
         file_export: "Export",
@@ -2499,7 +2511,9 @@ function rekenen() {
                 }
             }
         });
-        document.getElementById('b_score').value = calcBonus.toFixed(1);
+        // Extra rek-bonus (NTS 1-4) hoort bij de elementbonus: meetellen in de B-score.
+        const total = calcBonus + getVisibleFloat('hbBonus');
+        document.getElementById('b_score').value = (Math.round(total * 100) % 10 === 0) ? total.toFixed(1) : total.toFixed(2);
     }
 
     if (type === 'Middenbouw') {
@@ -2623,7 +2637,8 @@ let alleElementen = []; let totaalIngevoerd = 0;
         } else {
             document.getElementById('counter-msg').className = 'valid'; document.getElementById('totaal').innerText = dTotaal.toFixed(3);
             const nValue = getVisibleFloat('neutraal');
-            const bValue = getVisibleFloat('b_score'); 
+            // Bij automatische bonus zit de rek-bonus al in de B-score; bij handmatige bonus komt hij erbij.
+            const bValue = getVisibleFloat('b_score') + (bonusMode === 'auto' && type.includes('NTS') ? 0 : getVisibleFloat('hbBonus'));
             const stickValue = getVisibleFloat('stickBonus');
             
             const finalScore = (10.000 - avgE) + dTotaal + stickValue + bValue - nValue;
@@ -2673,7 +2688,7 @@ mixLevel: document.getElementById('mix-level-select') ? document.getElementById(
 juryCount: document.getElementById('juryCount').value,
 eValues: Array.from(document.querySelectorAll('.e-row-1')).map(i => i.value),
 eValues2: Array.from(document.querySelectorAll('.e-row-2')).map(i => i.value),
-avgE: document.getElementById('avgE').innerText, stick: document.getElementById('stickBonus').value, neutraal: document.getElementById('neutraal').value, b_score: document.getElementById('b_score').value, cv: document.getElementById('cv').value, dScore: document.getElementById('totaal').innerText, subElem: document.getElementById('sub-elem').innerText, subGroups: document.getElementById('sub-groups').innerText, eindScore: document.getElementById('eindCijfer').innerText, 
+avgE: document.getElementById('avgE').innerText, stick: document.getElementById('stickBonus').value, neutraal: document.getElementById('neutraal').value, b_score: document.getElementById('b_score').value, cv: document.getElementById('cv').value, hbBonus: document.getElementById('hbBonus').value, dScore: document.getElementById('totaal').innerText, subElem: document.getElementById('sub-elem').innerText, subGroups: document.getElementById('sub-groups').innerText, eindScore: document.getElementById('eindCijfer').innerText, 
 elements: letters.map(l => document.getElementById('val' + l) ? document.getElementById('val' + l).value : "0"), 
 bonusVals: letters.map(l => document.getElementById('bonusVal' + l) ? document.getElementById('bonusVal' + l).value : "0"),
 blancoVals: blancoValues, blancoTyps: blancoTypes,
@@ -2732,6 +2747,7 @@ if(s.apparatus === 'VT' && s.eValues2) {
 
 document.getElementById('stickBonus').value = s.stick; document.getElementById('neutraal').value = s.neutraal;
 document.getElementById('b_score').value = s.b_score || "0.0"; document.getElementById('cv').value = s.cv;
+document.getElementById('hbBonus').value = s.hbBonus || "0.0";
 
 letters.forEach((l, i) => {
     if(document.getElementById('val' + l)) document.getElementById('val' + l).value = s.elements[i];
@@ -2874,6 +2890,7 @@ function clearFields() {
     updateApparatusImage();
     
     document.getElementById('neutraal').value = "0.0"; document.getElementById('b_score').value = "0.0"; document.getElementById('cv').value = "0"; document.getElementById('stickBonus').value = "0";
+    document.getElementById('hbBonus').value = "0.0";
     document.getElementById('vt-d1').value = "0.0"; document.getElementById('vt-d2').value = "0.0";
     document.getElementById('vt-stick1').value = "0"; document.getElementById('vt-stick2').value = "0";
     document.getElementById('vt-neutraal2').value = "0.0"; document.getElementById('vt-b-score2').value = "0.0";
@@ -3006,7 +3023,7 @@ const wData = getLijst().find(w => w.id === id);
 const formType = wData ? wData.formType : 'FIG';
 const vis = (wData && wData.visSettings) || {};
 const workbook = new ExcelJS.Workbook(); const worksheet = workbook.addWorksheet(t('xl_sheet'));
-worksheet.columns = [{ header: t('xl_gymnast'), key: 'img', width: 15 }, { header: t('xl_turner_info'), key: 'turnerInfoImg', width: 15 }, { header: t('xl_name'), key: 'nameText', width: 20 }, { header: t('xl_apparatus'), key: 'apparatus', width: 10 }, { header: t('xl_level'), key: 'level', width: 12 }, { header: 'D-Score', key: 'dscore', width: 12 }, { header: t('xl_sum_elem'), key: 'sumElem', width: 12 }, { header: t('xl_sum_groups'), key: 'sumGroup', width: 12 }, { header: 'CV', key: 'cv', width: 6 }, { header: 'Stick', key: 'stick', width: 7 }, { header: 'B-Score', key: 'bscore', width: 8 }, { header: 'N-Score', key: 'nscore', width: 8 }, { header: 'I', key: 'g1', width: 5 }, { header: 'II', key: 'g2', width: 5 }, { header: 'III', key: 'g3', width: 5 }, { header: 'IV', key: 'g4', width: 5 }, { header: 'TA', key: 'eTA', width: 4 }, { header: 'TB', key: 'eTB', width: 4 }, { header: 'A', key: 'eA', width: 4 }, { header: 'B', key: 'eB', width: 4 }, { header: 'C', key: 'eC', width: 4 }, { header: 'D', key: 'eD', width: 4 }, { header: 'E', key: 'eE', width: 4 }, { header: 'F', key: 'eF', width: 4 }, { header: 'G', key: 'eG', width: 4 }, { header: 'H', key: 'eH', width: 4 }, { header: 'I', key: 'eI', width: 4 }, { header: 'J', key: 'eJ', width: 4 }, { header: 'E1', key: 'E1', width: 5 }, { header: 'E2', key: 'E2', width: 5 }, { header: 'E3', key: 'E3', width: 5 }, { header: 'E4', key: 'E4', width: 5 }, { header: 'E5', key: 'E5', width: 5 }, { header: 'E6', key: 'E6', width: 5 }, { header: 'E7', key: 'E7', width: 5 }, { header: t('xl_e_ded'), key: 'eavg', width: 14 }, { header: t('xl_final'), key: 'final', width: 16 }];
+worksheet.columns = [{ header: t('xl_gymnast'), key: 'img', width: 15 }, { header: t('xl_turner_info'), key: 'turnerInfoImg', width: 15 }, { header: t('xl_name'), key: 'nameText', width: 20 }, { header: t('xl_apparatus'), key: 'apparatus', width: 10 }, { header: t('xl_level'), key: 'level', width: 12 }, { header: 'D-Score', key: 'dscore', width: 12 }, { header: t('xl_sum_elem'), key: 'sumElem', width: 12 }, { header: t('xl_sum_groups'), key: 'sumGroup', width: 12 }, { header: 'CV', key: 'cv', width: 6 }, { header: 'Stick', key: 'stick', width: 7 }, { header: 'B-Score', key: 'bscore', width: 8 }, { header: t('xl_hb_bonus'), key: 'hbBonus', width: 10 }, { header: 'N-Score', key: 'nscore', width: 8 }, { header: 'I', key: 'g1', width: 5 }, { header: 'II', key: 'g2', width: 5 }, { header: 'III', key: 'g3', width: 5 }, { header: 'IV', key: 'g4', width: 5 }, { header: 'TA', key: 'eTA', width: 4 }, { header: 'TB', key: 'eTB', width: 4 }, { header: 'A', key: 'eA', width: 4 }, { header: 'B', key: 'eB', width: 4 }, { header: 'C', key: 'eC', width: 4 }, { header: 'D', key: 'eD', width: 4 }, { header: 'E', key: 'eE', width: 4 }, { header: 'F', key: 'eF', width: 4 }, { header: 'G', key: 'eG', width: 4 }, { header: 'H', key: 'eH', width: 4 }, { header: 'I', key: 'eI', width: 4 }, { header: 'J', key: 'eJ', width: 4 }, { header: 'E1', key: 'E1', width: 5 }, { header: 'E2', key: 'E2', width: 5 }, { header: 'E3', key: 'E3', width: 5 }, { header: 'E4', key: 'E4', width: 5 }, { header: 'E5', key: 'E5', width: 5 }, { header: 'E6', key: 'E6', width: 5 }, { header: 'E7', key: 'E7', width: 5 }, { header: t('xl_e_ded'), key: 'eavg', width: 14 }, { header: t('xl_final'), key: 'final', width: 16 }];
 worksheet.getRow(1).font = { bold: true };
 for (const [i, gym] of rows.entries()) {
 const rowNum = i + 2; const row = worksheet.getRow(rowNum);
@@ -3017,7 +3034,10 @@ let counts = { 'J': parseInt(el[0]) || 0, 'I': parseInt(el[1]) || 0, 'H': parseI
 if (gym.blancoVals && gym.blancoTyps) { for (let b = 0; b < 6; b++) { const type = gym.blancoTyps[b]; const val = parseInt(gym.blancoVals[b]) || 0; if (type && counts.hasOwnProperty(type)) { counts[type] += val; } } }
 const groups = gym.groups || [];
 const eVals = gym.eValues || [];
-row.values = {nameText: gym.gymnastName || '', apparatus: gym.apparatus, level: effectiveType, dscore: getEntryDText(gym, effectiveType), sumElem: gym.subElem, sumGroup: gym.subGroups, g1: groups[0], g2: groups[1], g3: groups[2], g4: groups[3], cv: gym.cv, stick: (isMBRow) ? (gym.mb_stick || gym.stick) : gym.stick, bscore: (effectiveType.includes('NTS') || isMBRow) ? gym.b_score : '', nscore: gym.neutraal, eTA: counts['TA'], eTB: counts['TB'], eA: counts['A'], eB: counts['B'], eC: counts['C'], eD: counts['D'], eE: counts['E'], eF: counts['F'], eG: counts['G'], eH: counts['H'], eI: counts['I'], eJ: counts['J'], E1: eVals[0] || '', E2: eVals[1] || '', E3: eVals[2] || '', E4: eVals[3] || '', E5: eVals[4] || '', E6: eVals[5] || '', E7: eVals[6] || '', eavg: getEntryEText(gym, effectiveType), final: getFinalParts(gym.eindScore).join(' | ') };
+// B-score inclusief de rek-bonus: bij automatische bonus zit die er al in, bij handmatige bonus tellen we hem op.
+const hbBonus = toNumber(gym.hbBonus);
+const bTotal = (vis.bonusMode === 'auto' && effectiveType.includes('NTS')) || !hbBonus ? gym.b_score : (toNumber(gym.b_score) + hbBonus).toFixed(1);
+row.values = {nameText: gym.gymnastName || '', apparatus: gym.apparatus, level: effectiveType, dscore: getEntryDText(gym, effectiveType), sumElem: gym.subElem, sumGroup: gym.subGroups, g1: groups[0], g2: groups[1], g3: groups[2], g4: groups[3], cv: gym.cv, stick: (isMBRow) ? (gym.mb_stick || gym.stick) : gym.stick, bscore: (effectiveType.includes('NTS') || isMBRow) ? bTotal : '', hbBonus: hbBonus ? gym.hbBonus : '', nscore: gym.neutraal, eTA: counts['TA'], eTB: counts['TB'], eA: counts['A'], eB: counts['B'], eC: counts['C'], eD: counts['D'], eE: counts['E'], eF: counts['F'], eG: counts['G'], eH: counts['H'], eI: counts['I'], eJ: counts['J'], E1: eVals[0] || '', E2: eVals[1] || '', E3: eVals[2] || '', E4: eVals[3] || '', E5: eVals[4] || '', E6: eVals[5] || '', E7: eVals[6] || '', eavg: getEntryEText(gym, effectiveType), final: getFinalParts(gym.eindScore).join(' | ') };
 const nameImg = await getEntryDrawingForExport(gym, 'nameCanvasData', 'nameStrokesData', vis.canvasW || 200, vis.canvasH || 75);
 if (nameImg) { const imageId = workbook.addImage({ base64: nameImg, extension: 'png' }); worksheet.addImage(imageId, { tl: { col: 0.1, row: rowNum - 0.9 }, ext: { width: 100, height: 60 } }); }
 const infoImg = await getEntryDrawingForExport(gym, 'turnerInfoCanvasData', 'turnerInfoStrokesData', vis.turnerInfoCanvasW || vis.canvasW || 200, vis.canvasH || 75);
@@ -3120,6 +3140,10 @@ function updateApparatusImage() {
         cvContainer.classList.add('apparatus-hidden');
         document.getElementById('cv').value = "0";
     }
+    // Extra bonus alleen bij Rek (HB) op NTS 1 t/m 4.
+    const showHbBonus = apparatus === 'HB' && ['NTS 1', 'NTS 2', 'NTS 3', 'NTS 4'].includes(type);
+    document.getElementById('hb-bonus-box').hidden = !showHbBonus;
+    if (!showHbBonus) document.getElementById('hbBonus').value = "0.0";
     buildDSidebarForLevel();
     buildEInputs();
     applyValueSelectionMode(getValueSelectionMode());
