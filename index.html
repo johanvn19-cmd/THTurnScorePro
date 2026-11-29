@@ -477,6 +477,30 @@ input[type="range"] { cursor: pointer; accent-color: #1a73e8; width: 50px; heigh
 .canvas-nav .nav-btn svg { width: 12px; height: 12px; flex-shrink: 0; stroke: #333; fill: none; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
 .canvas-nav .nav-btn-del svg { stroke: #c0392b; }
 .nav-sep { width: 1px; height: 14px; background: #ccc; margin: 0 1px; }
+/* Steno-suggesties onder de symbolen op het schrijfvlak */
+#steno-layer { position: absolute; pointer-events: none; z-index: 50; overflow: hidden; }
+.steno-chip { position: absolute; font: 600 12px/1 system-ui, -apple-system, 'Segoe UI', sans-serif; padding: 3px 6px; border-radius: 10px; background: rgba(255,255,255,0.9); color: #1565c0; border: 1px dashed #64b5f6; white-space: nowrap; letter-spacing: 0.2px; }
+.steno-chip.ok { border-style: solid; background: #e3f2fd; color: #0d47a1; border-color: #1e88e5; }
+.steno-tool .steno-tool-text { font: 700 10px/1 system-ui, -apple-system, 'Segoe UI', sans-serif; color: #777; }
+.steno-tool.active .steno-tool-text { color: #1565c0; }
+#steno-menu { position: fixed; z-index: 3000; background: #fff; border: 1px solid #ccc; border-radius: 12px; box-shadow: 0 8px 28px rgba(0,0,0,0.22); padding: 10px; font-family: system-ui, -apple-system, 'Segoe UI', sans-serif; color: #2c3e50; }
+#steno-menu[hidden] { display: none; }
+.steno-menu-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; font-size: 13px; }
+.steno-x { border: none; background: none; font-size: 22px; line-height: 1; cursor: pointer; color: #666; padding: 0 4px; }
+.steno-alts { display: grid; gap: 6px; }
+.steno-alt { display: grid; grid-template-columns: 44px minmax(0, 1fr); align-items: center; gap: 8px; text-align: left; min-height: 40px; padding: 4px 8px; border: 1px solid #d0d7de; border-radius: 8px; background: #fff; cursor: pointer; font-family: inherit; color: inherit; }
+.steno-alt b { font-size: 17px; color: #1565c0; }
+.steno-alt small { font-size: 11px; color: #666; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.steno-alt.current { border-color: #1e88e5; background: #e3f2fd; }
+.steno-pick { margin-top: 10px; padding-top: 8px; border-top: 1px solid #eee; }
+.steno-pick-label { font-size: 11px; color: #666; margin-bottom: 4px; }
+.steno-row { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 6px; }
+.steno-row button { min-width: 34px; min-height: 34px; border: 1px solid #d0d7de; border-radius: 6px; background: #fff; font: 600 13px/1 system-ui, -apple-system, 'Segoe UI', sans-serif; cursor: pointer; color: #2c3e50; }
+.steno-row button.sel { background: #1565c0; border-color: #1565c0; color: #fff; }
+.steno-apply, .steno-actions button { min-height: 36px; padding: 0 12px; border-radius: 8px; border: 1px solid #2c3e50; background: #fff; font: 600 13px/1 system-ui, -apple-system, 'Segoe UI', sans-serif; cursor: pointer; color: #2c3e50; }
+.steno-apply { width: 100%; background: #1565c0; border-color: #1565c0; color: #fff; }
+.steno-apply:disabled { opacity: 0.4; cursor: default; }
+.steno-actions { display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
 </style>
 </head>
 <body>
@@ -563,6 +587,20 @@ style="background: #2c3e50;
   </div>
 </div>
 <p class="backup-info" data-i18n="backup_info">Alle wedstrijden staan alleen op dit apparaat.</p>
+</div>
+<div class="card backup-card">
+<div class="backup-row">
+  <div class="backup-text">
+    <strong data-i18n="steno_title">Steno-herkenning</strong>
+    <small id="steno-status"></small>
+  </div>
+  <div class="backup-buttons">
+    <button type="button" class="btn-backup btn-backup-secondary" id="steno-toggle-dash" onclick="Steno.toggle()">Uitzetten</button>
+    <button type="button" class="btn-backup btn-backup-secondary" onclick="document.getElementById('steno-file-input').click()" data-i18n="steno_import">📂 Voorbeelden inlezen</button>
+    <input type="file" id="steno-file-input" accept=".json,application/json" hidden onchange="importBackup(this)">
+  </div>
+</div>
+<p class="backup-info" data-i18n="steno_info">Op vloer en rek verschijnt onder elk steno-symbool een voorstel voor waarde en groep. Tik er met je vinger op om het te bevestigen of te verbeteren; de app leert daarvan. De score wordt niet automatisch ingevuld.</p>
 </div>
 <div id="settings-panel" class="card">
 <div style="display:flex; justify-content:space-between; align-items:center; border-bottom: 1px solid #eee; margin-bottom:10px;">
@@ -685,6 +723,8 @@ De instellingen worden toegepast bij nieuwe wedstrijden en niet op bestaande wed
         <svg class="icon-svg" viewBox="0 0 24 24" style="transform: rotate(45deg);"><rect x="7" y="3" width="10" height="11" rx="1"></rect><path d="M7 14C7 16.76 9.24 19 12 19C14.76 19 17 16.76 17 14"></path></svg>
     </button>
     <div class="separator"></div>
+    <button id="stenoBtn" class="tool-btn steno-tool active" onclick="Steno.toggle()" title="Steno-suggesties aan/uit" data-i18n-title="steno_toggle_title"><span class="steno-tool-text">B3</span></button>
+    <div class="separator"></div>
     <button id="palmBtn" class="tool-btn palm-locked" onclick="togglePalmRejection()">
         <div class="no-entry-overlay"></div>
         <svg class="icon-svg" viewBox="0 0 24 24"><path d="M10 22C10 22 5 21 4 16L3 13C2.5 12 3.5 11 4.5 12L7 14V5C7 4 8 3 9 3C10 3 11 4 11 5V12"></path></svg>
@@ -713,7 +753,7 @@ De instellingen worden toegepast bij nieuwe wedstrijden en niet op bestaande wed
 </div>
 <div class="apparatus-container" style="display:flex; flex-direction:column; align-items:center; margin: 0 10px;">
     <label style="font-size: 11px; font-weight: bold; text-transform: uppercase; margin-bottom: 4px;" data-i18n="apparatus_label">Toestel</label>
-    <select id="apparatus-select" class="input-standard" style="width: 60px; background: white;" onchange="updateApparatusImage(); rekenen();">
+    <select id="apparatus-select" class="input-standard" style="width: 60px; background: white;" onchange="updateApparatusImage(); rekenen(); if (window.Steno) Steno.onApparatusChange();">
         <option value="FX">FX</option>
         <option value="PH">PH</option>
         <option value="SR">SR</option>
@@ -949,7 +989,7 @@ if ('virtualKeyboard' in navigator) {
 
 // Versienummer van de app. Verhoog dit bij elke nieuwe versie die je uploadt:
 // dan halen alle apparaten bij de volgende start alle bestanden opnieuw op.
-const APP_VERSION = '2.1.3';
+const APP_VERSION = '2.2.0';
 
 let huidigeWedstrijdId = null;
 let database = [];
@@ -1255,6 +1295,23 @@ const translations = {
         backup_failed: "Backup maken is mislukt: ",
         backup_invalid: "Dit is geen geldig TH TurnScore Pro-backupbestand.",
         backup_conflict: "{n} wedstrijd(en) uit de backup staan al op dit apparaat.\n\nOK = vervangen door de versie uit de backup\nAnnuleren = deze overslaan",
+        steno_title: "Steno-herkenning",
+        steno_import: "📂 Voorbeelden inlezen",
+        steno_info: "Op vloer en rek verschijnt onder elk steno-symbool een voorstel voor waarde en groep. Tik er met je vinger op om het te bevestigen of te verbeteren; de app leert daarvan. De score wordt niet automatisch ingevuld.",
+        steno_on: "Aan",
+        steno_off: "Uit",
+        steno_count: "eigen voorbeelden: vloer {fx}, rek {hb}",
+        steno_turn_on: "Aanzetten",
+        steno_turn_off: "Uitzetten",
+        steno_toggle_title: "Steno-suggesties aan/uit",
+        steno_imported: "{n} steno-voorbeelden ingelezen.",
+        steno_menu_title: "Welk element is dit?",
+        steno_close: "Sluiten",
+        steno_src_mine: "eigen voorbeeld",
+        steno_other: "Andere waarde (letter en groep):",
+        steno_apply: "Kies",
+        steno_none: "Geen element",
+        steno_split: "Splitsen in 2",
         backup_restored: "{n} wedstrijd(en) teruggezet, {s} overgeslagen.",
         backup_restore_failed: "Backup terugzetten is mislukt: ",
         update_available: "Er is een nieuwe versie van de app.",
@@ -1381,6 +1438,23 @@ const translations = {
         backup_failed: "Creating the backup failed: ",
         backup_invalid: "This is not a valid TH TurnScore Pro backup file.",
         backup_conflict: "{n} competition(s) from the backup already exist on this device.\n\nOK = replace them with the version from the backup\nCancel = skip them",
+        steno_title: "Steno recognition",
+        steno_import: "📂 Import examples",
+        steno_info: "On floor and high bar a suggested value and group appears under each steno symbol. Tap it with your finger to confirm or correct it; the app learns from that. The score is not filled in automatically.",
+        steno_on: "On",
+        steno_off: "Off",
+        steno_count: "own examples: floor {fx}, high bar {hb}",
+        steno_turn_on: "Turn on",
+        steno_turn_off: "Turn off",
+        steno_toggle_title: "Steno suggestions on/off",
+        steno_imported: "{n} steno examples imported.",
+        steno_menu_title: "Which element is this?",
+        steno_close: "Close",
+        steno_src_mine: "own example",
+        steno_other: "Other value (letter and group):",
+        steno_apply: "Choose",
+        steno_none: "Not an element",
+        steno_split: "Split in 2",
         backup_restored: "{n} competition(s) restored, {s} skipped.",
         backup_restore_failed: "Restoring the backup failed: ",
         update_available: "A new version of the app is available.",
@@ -1450,6 +1524,7 @@ function changeLanguage() {
     applyTranslations();
     refreshChoiceWidgets();
     updateAppInfo();
+    if (window.Steno) Steno.updateStatus();
     laadOverzicht();
     if (document.getElementById('results-overlay').style.display === 'flex') renderUitslag();
 }
@@ -2067,6 +2142,8 @@ function safeParseStrokes(data) {
         if (currentStroke) currentStroke.t1 = Date.now();
         currentStroke = null;
         stylusButtonDown = false;
+        // Na een korte schrijfpauze het nieuwe steno-symbool herkennen.
+        if (el.id === 'writeCanvas' && window.Steno) Steno.afterStroke();
 
         if (saveTimeout) clearTimeout(saveTimeout);
         saveTimeout = setTimeout(() => {
@@ -2077,6 +2154,8 @@ function safeParseStrokes(data) {
     el.addEventListener('pointerdown', (e) => {
         e.preventDefault();
         const pos = getPos(e, el);
+        // Steno-suggesties: met de vinger op een voorstel tikken opent het menu (de pen schrijft gewoon).
+        if (el.id === 'writeCanvas' && window.Steno && Steno.handlePointer(e, pos)) return;
         if (onlyPenMode && pos.type !== 'pen') return;
 
         drawing = true;
@@ -2694,6 +2773,7 @@ bonusVals: letters.map(l => document.getElementById('bonusVal' + l) ? document.g
 blancoVals: blancoValues, blancoTyps: blancoTypes,
 groups: [document.getElementById('grI').value, ...Array.from(document.querySelectorAll('.cr')).map(c => c.value), document.getElementById('grIV').value],
 canvasData: canvasDataForSave('writeCanvas', prev.canvasData, false), nameCanvasData: canvasDataForSave('nameCanvas', prev.nameCanvasData, true), turnerInfoCanvasData: canvasDataForSave('turnerInfoCanvas', prev.turnerInfoCanvasData, true),
+stenoMarks: window.Steno ? Steno.getMarks() : (prev.stenoMarks || []),
 strokesData: JSON.stringify(strokes.writeCanvas), nameStrokesData: JSON.stringify(strokes.nameCanvas), turnerInfoStrokesData: JSON.stringify(strokes.turnerInfoCanvas || []),
 vt_d1: document.getElementById('vt-d1').value,
 vt_d2: document.getElementById('vt-d2').value,
@@ -2724,6 +2804,7 @@ strokes.writeCanvas = safeParseStrokes(s.strokesData);
 strokes.nameCanvas = safeParseStrokes(s.nameStrokesData);
 strokes.turnerInfoCanvas = safeParseStrokes(s.turnerInfoStrokesData);
 document.getElementById('apparatus-select').value = s.apparatus;
+if (window.Steno) Steno.setMarks(s.stenoMarks || []);
 toggleMixLevelSelector();
 if (isMixMode() && document.getElementById('mix-level-select')) {
     document.getElementById('mix-level-select').value = s.mixLevel || 'FIG';
@@ -2886,6 +2967,7 @@ function clearFields() {
     strokes.writeCanvas = [];
     strokes.nameCanvas = [];
     strokes.turnerInfoCanvas = [];
+    if (window.Steno) Steno.setMarks([]);
     ['writeCanvas', 'nameCanvas', 'turnerInfoCanvas'].forEach(id => { const c = document.getElementById(id); if(!c) return; const ctx = c.getContext('2d'); ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0,0,c.width,c.height); ctx.restore(); });
     updateApparatusImage();
     
@@ -3490,7 +3572,8 @@ async function exportBackup() {
             const value = localStorage.getItem(key);
             if (value !== null) settings[key] = value;
         });
-        const backup = { type: 'turnscore-backup', format: 1, appVersion: APP_VERSION, exportedAt: new Date().toISOString(), settings, competitions };
+        const steno = window.Steno ? await Steno.exportExamples() : [];
+        const backup = { type: 'turnscore-backup', format: 1, appVersion: APP_VERSION, exportedAt: new Date().toISOString(), settings, competitions, steno };
         saveAs(new Blob([JSON.stringify(backup)], { type: 'application/json' }), `TurnScore-backup_${localStamp()}.json`);
         localStorage.setItem('ts_last_backup', new Date().toISOString());
         updateAppInfo();
@@ -3504,6 +3587,13 @@ async function importBackup(input) {
     if (!file) return;
     let backup;
     try { backup = JSON.parse(await file.text()); } catch (e) { alert(t('backup_invalid')); return; }
+    // Los bestand met steno-voorbeelden (bijv. het startbestand): alleen de voorbeelden inlezen.
+    if (backup && backup.type === 'turnscore-steno') {
+        if (!window.Steno || !Array.isArray(backup.examples)) { alert(t('backup_invalid')); return; }
+        try { alert(t('steno_imported', { n: await Steno.importExamples(backup.examples) })); }
+        catch (err) { alert(t('backup_restore_failed') + (err && err.message ? err.message : err)); }
+        return;
+    }
     const competitions = (backup && backup.type === 'turnscore-backup' && Array.isArray(backup.competitions))
         ? backup.competitions.filter(c => c && c.meta && typeof c.meta.id === 'string' && c.meta.id && Array.isArray(c.data))
         : [];
@@ -3539,8 +3629,10 @@ async function importBackup(input) {
             });
             if (changed) laadLayoutSettings();
         }
+        let stenoAdded = 0;
+        if (window.Steno && Array.isArray(backup.steno) && backup.steno.length) stenoAdded = await Steno.importExamples(backup.steno);
         laadOverzicht();
-        alert(t('backup_restored', { n: restored, s: skipped }));
+        alert(t('backup_restored', { n: restored, s: skipped }) + (stenoAdded ? '\n' + t('steno_imported', { n: stenoAdded }) : ''));
     } catch (err) {
         laadOverzicht();
         alert(t('backup_restore_failed') + (err && err.message ? err.message : err));
@@ -3756,5 +3848,7 @@ async function openTurnerVanUitslag(index) {
     }
 }
 </script>
+<script src="libs/steno-recognizer.js"></script>
+<script src="steno.js"></script>
 </body>
 </html>
